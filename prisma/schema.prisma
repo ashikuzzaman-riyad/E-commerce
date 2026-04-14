@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  SELLER
+  MODERATOR
+  DELIVERY_BOY // Useful for future shipping modules
+}
+
+model User {
+  id              String   @id @default(uuid())
+  name            String
+  email           String   @unique
+  password        String   // Added for Auth
+  phone           String?  @unique // Useful for delivery
+  profileImage    String? 
+  address         String?
+  role            Role     @default(USER)
+  isBlocked       Boolean  @default(false) // For Admin control
+  isVerified      Boolean  @default(false)
+
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  orders          Order[]
+}
+
+
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String
+  products  Product[]
+  slug      String     @unique
+  parentId  String?
+  parent    Category?  @relation("CategoryToCategory", fields: [parentId],references: [id])
+  children  Category[] @relation("CategoryToCategory")
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+
+model Product {
+  id            String   @id @default(uuid())
+  name          String
+  slug          String   @unique
+
+  basePrice     Float?
+  salePrice     Float?
+  isActive      Boolean  @default(true)
+
+  description   String?
+  ingredients   String?
+  nutritionInfo Json?
+  brand         String?
+  expiryDays    Int?
+
+  ProductData   Json?
+  
+
+  categoryId    String
+  category      Category @relation(fields: [categoryId], references: [id])
+
+  variants      ProductVariant[]
+  orderItems    OrderItem[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ProductVariant {
+  id        String   @id @default(uuid())
+  sku       String   @unique
+  price     Float
+  stock     Int?
+  isDefault Boolean  @default(false)
+
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+
+  attributes VariantAttribute[]
+  images     ProductImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  url       String
+  isMain    Boolean  @default(false)
+
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Attribute {
+  id     String @id @default(uuid())
+  name   String @unique
+
+  values AttributeValue[]
+}
+
+model AttributeValue {
+  id          String @id @default(uuid())
+  value       String
+
+  attributeId String
+  attribute   Attribute @relation(fields: [attributeId], references: [id])
+
+  variantAttributes VariantAttribute[]
+
+  @@unique([attributeId, value])
+}
+
+model VariantAttribute {
+  id               String @id @default(uuid())
+
+  productVariantId String
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+
+  attributeValueId String
+  attributeValue   AttributeValue @relation(fields: [attributeValueId], references: [id])
+}
+model Order {
+  id        String   @id @default(uuid())
+
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+
+  status    String   @default("PENDING")
+  total     Float
+   items     OrderItem[] 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+
+  quantity  Int      @default(1)
+  price     Float    // price at purchase time
+  subtotal  Float
+
+  createdAt DateTime @default(now())
+}
+
+
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+
+
+
